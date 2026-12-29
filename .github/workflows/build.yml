@@ -35,11 +35,10 @@ jobs:
           fi
           echo "PROJECT_DIR=$(dirname "$GRADLEW")" >> $GITHUB_ENV
 
-      - name: Build APK
-        run: |
-          cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+    - name: Build APK
+  run: |
+    cd "$PROJECT_DIR"
+    gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
