@@ -1,3 +1,4 @@
+
 name: Build MediReport AI APK
 
 on:
@@ -19,8 +20,14 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
 
-      - name: Extract Android Project
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract Project
         run: |
           unzip -o MediReportAI_GitHub_Build_Project.zip -d project
           cp -r project/MediReportAI_Android_Project/. .
@@ -33,7 +40,7 @@ jobs:
       - name: Build APK
         run: gradle assembleDebug
 
-      - name: Save APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: MediReport-AI-APK
