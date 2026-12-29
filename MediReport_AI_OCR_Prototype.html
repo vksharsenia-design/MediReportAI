@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MediReport AI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6fb;color:#172033;font-family:Arial,sans-serif}
+main{max-width:650px;margin:auto;padding:18px}.hero{background:#1267d6;color:white;padding:20px;border-radius:18px}
+h1{margin:0 0 5px;font-size:25px}.sub{opacity:.9}section{background:white;margin-top:14px;padding:16px;border-radius:15px;box-shadow:0 2px 12px #13294b10}
+label{display:block;font-weight:600;margin:12px 0 6px}input,select,textarea,button{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:9px;font-size:16px}
+textarea{min-height:105px}button{background:#1267d6;color:white;border:0;font-weight:700;margin-top:10px}button:disabled{opacity:.45}
+.note{font-size:13px;color:#526174;line-height:1.5}.status{margin-top:10px;font-size:14px;color:#075985;white-space:pre-wrap}
+.result{white-space:pre-wrap;line-height:1.55;background:#f4f8ff;padding:12px;border-radius:9px}
+</style>
+</head>
+<body><main>
+<header class="hero"><h1>✚ MediReport AI</h1><div class="sub">आपकी मेडिकल रिपोर्ट, आसान हिंदी में</div></header>
+<section><h3>मरीज की जानकारी</h3>
+<label>उम्र (वर्ष)</label><input id="age" type="number" min="0" max="120" placeholder="उम्र लिखें">
+<label>लिंग</label><select id="sex"><option value="">चयन करें</option><option>पुरुष</option><option>महिला</option><option>अन्य</option></select>
+<label>रिपोर्ट का प्रकार</label><select id="rtype"><option>CBC</option><option>KFT</option><option>LFT</option><option>ABG</option><option>थायरॉइड</option><option>यूरिन रिपोर्ट</option><option>लिपिड प्रोफाइल</option><option>अन्य</option></select>
+</section>
+<section><h3>रिपोर्ट जोड़ें</h3>
+<label>फोटो या PDF चुनें</label><input id="file" type="file" accept="image/*,application/pdf">
+<button id="camera" type="button">📷 कैमरा खोलें</button>
+<button id="ocr" type="button" disabled>फोटो / PDF से टेक्स्ट पढ़ें (OCR)</button>
+<div id="status" class="status">अभी कोई फाइल नहीं चुनी गई।</div>
+<p class="note">OCR आपके ब्राउज़र में चलता है। OCR लाइब्रेरी पहली बार इंटरनेट से लोड होती है। चुनी गई रिपोर्ट इस पेज से किसी सर्वर पर अपलोड नहीं होती।</p>
+<label>रिपोर्ट से पढ़ा गया टेक्स्ट / वैल्यू</label><textarea id="values" placeholder="OCR का टेक्स्ट यहाँ आएगा। जरूरत हो तो सुधार करें।"></textarea>
+<label>लक्षण (वैकल्पिक)</label><textarea id="symptoms" placeholder="जैसे बुखार, कमजोरी आदि"></textarea>
+<label><input id="consent" type="checkbox" style="width:auto"> मैं समझता/समझती हूँ कि यह डॉक्टर की सलाह या निदान का विकल्प नहीं है।</label>
+<button id="analyze" type="button">रिपोर्ट समझें (सीमित डेमो)</button>
+</section>
+<section><h3>परिणाम</h3><div id="result" class="result">यहाँ परिणाम दिखेगा।</div></section>
+<p class="note">महत्वपूर्ण: यह प्रोटोटाइप OCR से टेक्स्ट पढ़ने का परीक्षण करता है। यह अभी वास्तविक AI चिकित्सा विश्लेषण नहीं करता। OCR में गलती हो सकती है। मूल रिपोर्ट, यूनिट और उसी लैब की reference range जाँचें। दवा या इलाज का निर्णय डॉक्टर से लें। गंभीर लक्षण हों तो तुरंत चिकित्सा सहायता लें।</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+const fileInput=document.getElementById('file'),ocrBtn=document.getElementById('ocr'),statusBox=document.getElementById('status');
+let selectedFile=null;
+fileInput.addEventListener('change',()=>{selectedFile=fileInput.files[0]||null;ocrBtn.disabled=!selectedFile;statusBox.textContent=selectedFile?'चुनी गई फाइल: '+selectedFile.name:'अभी कोई फाइल नहीं चुनी गई।'});
+document.getElementById('camera').onclick=()=>{fileInput.setAttribute('capture','environment');fileInput.setAttribute('accept','image/*');fileInput.click();};
+async function recognizeImage(blob){
+ const worker=await Tesseract.createWorker('eng');
+ try{const {data}=await worker.recognize(blob);return data.text;}finally{await worker.terminate();}
+}
+async function recognizePdf(file){
+ pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+ const bytes=await file.arrayBuffer(),pdf=await pdfjsLib.getDocument({data:bytes}).promise;
+ let all='';
+ for(let n=1;n<=pdf.numPages;n++){
+  statusBox.textContent=`PDF पेज ${n}/${pdf.numPages} पढ़ रहा है...`;
+  const page=await pdf.getPage(n),viewport=page.getViewport({scale:2});
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  canvas.width=viewport.width;canvas.height=viewport.height;
+  await page.render({canvasContext:ctx,viewport}).promise;
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  all+=`\n--- पेज ${n} ---\n`+await recognizeImage(blob);
+ }
+ return all;
+}
+ocrBtn.onclick=async()=>{
+ if(!selectedFile)return;
+ ocrBtn.disabled=true;statusBox.textContent='OCR शुरू हो रहा है... पहली बार कुछ समय लग सकता है।';
+ try{
+  const text=selectedFile.type==='application/pdf'?await recognizePdf(selectedFile):await recognizeImage(selectedFile);
+  document.getElementById('values').value=text;
+  statusBox.textContent='OCR पूरा हुआ। टेक्स्ट जाँचकर गलतियाँ सुधारें।';
+ }catch(e){statusBox.textContent='OCR नहीं हो पाया: '+(e.message||e);}
+ finally{ocrBtn.disabled=false;}
+};
+document.getElementById('analyze').onclick=()=>{
+ if(!document.getElementById('consent').checked){alert('कृपया पहले सूचना स्वीकार करें।');return;}
+ const age=document.getElementById('age').value,kind=document.getElementById('rtype').value,txt=document.getElementById('values').value.trim();
+ document.getElementById('result').textContent=
+ 'प्रोटोटाइप परिणाम\\nरिपोर्ट: '+kind+'\\nउम्र: '+(age||'नहीं दी गई')+
+ '\\n\\nनिकाला गया टेक्स्ट:\\n'+(txt||'कोई वैल्यू नहीं दी गई।')+
+ '\\n\\nयह केवल OCR टेक्स्ट दिखाता है; यह रिपोर्ट का चिकित्सकीय विश्लेषण या निदान नहीं है।';
+};
+</script></body></html>
